@@ -76,11 +76,8 @@ def generate_8tube_strip(ambient_tint="Normal White LED", ntc_contaminated=False
     return distorted_bgr, rois
 
 @st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False)
 def align_strip_with_aruco(bgr_img: np.ndarray, out_w: int = 820, out_h: int = 360):
-    """
-    4 köşedeki ArUco işaretçilerini (0: Sol-Üst, 1: Sağ-Üst, 2: Sağ-Alt, 3: Sol-Alt)
-    bulur, görüntüyü (360, 820) boyutuna hizalar ve mevcut ROI koordinatlarını döndürür.
-    """
     h, w = bgr_img.shape[:2]
     target_w = 600
     scale = target_w / float(w) if w > target_w else 1.0
@@ -88,26 +85,27 @@ def align_strip_with_aruco(bgr_img: np.ndarray, out_w: int = 820, out_h: int = 3
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
 
     aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-    detector = cv2.aruco.ArucoDetector(aruco_dict, cv2.aruco.DetectorParameters()
-    cv2.aruco.DetectorParameters().cornerRefinementMethod = cv2.aruco.CORNER_REFINE_NONE)
+    params = cv2.aruco.DetectorParameters()
+    params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_NONE
+    detector = cv2.aruco.ArucoDetector(aruco_dict, params)
     corners, ids, _ = detector.detectMarkers(gray)
 
+    valid_ids = (0, 1, 2, 3)
     if ids is not None and len(ids) >= 4:
         centers = {}
         for i, mid in enumerate(ids.flatten()):
-            if mid in:
-                centers[int(mid)] = (corners[i] / scale).mean(axis=0)
+            if int(mid) in valid_ids:
+                centers[int(mid)] = (corners[i][0] / scale).mean(axis=0)
 
-        if all(k in centers for k in):
-            src_pts = np.array([centers, centers, centers, centers], dtype=np.float32)
-            dst_pts = np.array([, [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]], dtype=np.float32)
+        if all(k in centers for k in valid_ids):
+            src_pts = np.array((centers[0], centers[1], centers[2], centers[3]), dtype=np.float32)
+            dst_pts = np.array(((0, 0), (out_w - 1, 0), (out_w - 1, out_h - 1), (0, out_h - 1)), dtype=np.float32)
             matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
             warped = cv2.warpPerspective(bgr_img, matrix, (out_w, out_h))
 
-            # Mevcut standart ROI koordinatlarınızla birebir uyumlu kutular
             rois = list()
-            tube_names = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]
-            tube_roles = ["PC (Pos Ctrl)", "NTC (Neg Ctrl)", "Sample 1", "Sample 2", "Sample 3", "Sample 4", "Sample 5", "Sample 6"]
+            tube_names = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
+            tube_roles = ("PC (Pos Ctrl)", "NTC (Neg Ctrl)", "Sample 1", "Sample 2", "Sample 3", "Sample 4", "Sample 5", "Sample 6")
             start_x, step_x, tube_w = 145, 82, 54
             for idx, (code, role) in enumerate(zip(tube_names, tube_roles)):
                 x1 = start_x + idx * step_x
@@ -116,6 +114,8 @@ def align_strip_with_aruco(bgr_img: np.ndarray, out_w: int = 820, out_h: int = 3
             return warped, rois, True
 
     return None, None, False
+
+
 def auto_detect_and_rectify_strip(bgr_img: np.ndarray):
     resized = cv2.resize(bgr_img, (820, 360), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
