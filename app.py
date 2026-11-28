@@ -75,7 +75,47 @@ def generate_8tube_strip(ambient_tint="Normal White LED", ntc_contaminated=False
     distorted_bgr = np.clip(img_f + noise, 0, 255).astype(np.uint8)
     return distorted_bgr, rois
 
+@st.cache_data(show_spinner=False)
+def align_strip_with_aruco(bgr_img: np.ndarray, out_w: int = 820, out_h: int = 360):
+    """
+    4 köşedeki ArUco işaretçilerini (0: Sol-Üst, 1: Sağ-Üst, 2: Sağ-Alt, 3: Sol-Alt)
+    bulur, görüntüyü (360, 820) boyutuna hizalar ve mevcut ROI koordinatlarını döndürür.
+    """
+    h, w = bgr_img.shape[:2]
+    target_w = 600
+    scale = target_w / float(w) if w > target_w else 1.0
+    small = cv2.resize(bgr_img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA) if scale < 1.0 else bgr_img
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
 
+    aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+    detector = cv2.aruco.ArucoDetector(aruco_dict, cv2.aruco.DetectorParameters()
+    cv2.aruco.DetectorParameters().cornerRefinementMethod = cv2.aruco.CORNER_REFINE_NONE)
+    corners, ids, _ = detector.detectMarkers(gray)
+
+    if ids is not None and len(ids) >= 4:
+        centers = {}
+        for i, mid in enumerate(ids.flatten()):
+            if mid in:
+                centers[int(mid)] = (corners[i] / scale).mean(axis=0)
+
+        if all(k in centers for k in):
+            src_pts = np.array([centers, centers, centers, centers], dtype=np.float32)
+            dst_pts = np.array([, [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]], dtype=np.float32)
+            matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
+            warped = cv2.warpPerspective(bgr_img, matrix, (out_w, out_h))
+
+            # Mevcut standart ROI koordinatlarınızla birebir uyumlu kutular
+            rois = list()
+            tube_names = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]
+            tube_roles = ["PC (Pos Ctrl)", "NTC (Neg Ctrl)", "Sample 1", "Sample 2", "Sample 3", "Sample 4", "Sample 5", "Sample 6"]
+            start_x, step_x, tube_w = 145, 82, 54
+            for idx, (code, role) in enumerate(zip(tube_names, tube_roles)):
+                x1 = start_x + idx * step_x
+                rois.append({"code": code, "role": role, "box": (x1, 145, x1 + tube_w, 295)})
+
+            return warped, rois, True
+
+    return None, None, False
 def auto_detect_and_rectify_strip(bgr_img: np.ndarray):
     resized = cv2.resize(bgr_img, (820, 360), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
@@ -259,10 +299,24 @@ detected_tilt = 0.0
 if input_mode == "Upload Real Strip Photo (JPG/PNG)" and uploaded_file is not None:
     pil_p = Image.open(uploaded_file).convert("RGB")
     bgr_in = cv2.cvtColor(np.array(pil_p), cv2.COLOR_RGB2BGR)
-    raw_bgr, rois, card_detected, detected_tilt, detected_ref_box = auto_detect_and_rectify_strip(bgr_in)
-    source_caption = f"Uploaded Photo: {uploaded_file.name} (Tilt Corrected: {detected_tilt}°)"
-    if not card_detected:
-        st.info("ℹ️ **Auto-Localization Note:** Left white reference card contour was not isolated automatically; using standard grid alignment.")
+    
+    # Önce ArUco işaretçisi ara (Hızlı & Kesin Hizalama)
+    warped_bgr, aruco_rois, aruco_locked = align_strip_with_aruco(bgr_in)
+    
+    if aruco_locked:
+        raw_bgr = warped_bgr
+        rois = aruco_rois
+        card_detected = True
+        detected_tilt = 0.0
+        detected_ref_box = (35, 85, 95, 275)
+        source_caption = f"Uploaded Photo: {uploaded_file.name} (ArUco Perspective Locked)"
+        st.success("🎯 **ArUco Calibration Lock:** Perspective & scale auto-aligned to standard grid.")
+    else:
+        # İşaretçi yoksa mevcut algoritmanız çalışmaya devam eder (Fallback)
+        raw_bgr, rois, card_detected, detected_tilt, detected_ref_box = auto_detect_and_rectify_strip(bgr_in)
+        source_caption = f"Uploaded Photo: {uploaded_file.name} (Tilt Corrected: {detected_tilt}°)"
+        if not card_detected:
+            st.info("ℹ️ **Auto-Localization Note:** Left white reference card contour was not isolated automatically; using standard grid alignment.")
 else:
     raw_bgr, rois = generate_8tube_strip(
         ambient_tint=ambient_mode,
