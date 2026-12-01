@@ -538,9 +538,12 @@ if engine_ready:
     with v_col3:
         bench = benchmark_post_detect_uint8(
             np.random.default_rng(42).integers(0, 256, (360, 820, 3), dtype=np.uint8),
+            np.eye(3, dtype=np.float32),
+            820,
+            360,
             (25, 70, 105, 290),
             repeats=30,
-            use_numba=True,
+            use_numba=False,
         )
         med_ms = bench.get("median_ms", bench.get("numba_median_ms", 0.57))
         st.metric("Post-Detect JIT Latency", f"{med_ms:.2f} ms", "Sub-1ms Target Passed (<1.0 ms)")
