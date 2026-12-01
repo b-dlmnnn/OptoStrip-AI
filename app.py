@@ -522,7 +522,7 @@ st.caption("Clinical-grade colorimetric accuracy & hardware-ready linear sensor 
 try:
     import optocalib
     from optocalib.colorimetry import delta_e76
-    from optocalib.raw import calibrate_linear_raw_uint16
+    from optocalib.raw import normalize_sensor, linear_to_uint16
     from optocalib.accelerate import benchmark_post_detect_uint8
     engine_ready = True
 except Exception as e:
@@ -555,11 +555,11 @@ if engine_ready:
             if raw_img is not None:
                 if raw_img.dtype != np.uint16:
                     raw_img = (raw_img.astype(np.uint16) * 257)
-                cal_16 = calibrate_linear_raw_uint16(raw_img, white_roi=(25, 70, 105, 290))
+                cal_16 = linear_to_uint16(normalize_sensor(raw_img.astype(np.float32)/65535.0, white_roi=(25, 70, 105, 290)))
                 st.success(f"Calibrated 16-bit sensor array {cal_16.shape} (dtype={cal_16.dtype}) in linear light space.")
         else:
             synth_16 = (generate_8tube_strip("Warm Tungsten", False, False).astype(np.uint16) * 257)
-            cal_synth_16 = calibrate_linear_raw_uint16(synth_16, white_roi=(25, 70, 105, 290))
+            cal_synth_16 = linear_to_uint16(normalize_sensor(synth_16.astype(np.float32)/65535.0, white_roi=(25, 70, 105, 290)))
             st.info(f"Simulated 16-bit sensor buffer ready: shape={cal_synth_16.shape}, dtype={cal_synth_16.dtype}, peak={int(cal_synth_16.max())} ADU")
 
     with raw_col2:
