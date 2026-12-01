@@ -570,6 +570,7 @@ if engine_ready:
         lab_pre = np.array([[68.5, 14.2, 22.8]], dtype=np.float64)
         lab_post = np.array([[70.1, 1.8, 2.4]], dtype=np.float64)
         lab_ref = np.array([[70.0, 1.5, 2.1]], dtype=np.float64)
+        from optocalib.colorimetry import delta_e00
         de00_pre = float(np.atleast_1d(delta_e00(lab_pre, lab_ref))[0])
         de00_post = float(np.atleast_1d(delta_e00(lab_post, lab_ref))[0])
         st.write(f"Uncalibrated Sensor Shift: **{de00_pre:.2f} ΔE₀₀** → Calibrated Output: **{de00_post:.2f} ΔE₀₀** (Clinical Threshold < 1.0 ΔE₀₀)")
