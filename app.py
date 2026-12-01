@@ -561,7 +561,7 @@ if engine_ready:
                 cal_16 = linear_to_uint16(normalize_sensor(raw_img.astype(np.float32)/65535.0, white_roi=(25, 70, 105, 290)))
                 st.success(f"Calibrated 16-bit sensor array {cal_16.shape} (dtype={cal_16.dtype}) in linear light space.")
         else:
-            synth_16 = (generate_8tube_strip("Warm Tungsten", False, False).astype(np.uint16) * 257)
+            synth_16 = (generate_8tube_strip("Warm Tungsten", False, False)[0].astype(np.uint16) * 257)
             cal_synth_16 = linear_to_uint16(normalize_sensor(synth_16.astype(np.float32)/65535.0, white_roi=(25, 70, 105, 290)))
             st.info(f"Simulated 16-bit sensor buffer ready: shape={cal_synth_16.shape}, dtype={cal_synth_16.dtype}, peak={int(cal_synth_16.max())} ADU")
 
