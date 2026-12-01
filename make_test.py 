@@ -1,0 +1,41 @@
+import cv2
+import numpy as np
+
+# Arka plan (hafif eğik/gerçekçi masa ortamı simülasyonu)
+bg = np.full((600, 1100, 3), (85, 90, 95), dtype=np.uint8)
+
+# Şerit tuvali (820x360 standart oran)
+card = np.full((360, 820, 3), (235, 238, 242), dtype=np.uint8)
+
+# Sol Beyaz Referans Kartı
+cv2.rectangle(card, (25, 70), (105, 290), (245, 245, 245), -1)
+
+# 8 Tüp (T1: POS pembe/sarı, T2: NEG vb.)
+colors = [
+    (60, 210, 235),   # T1 (POS - Sarı)
+    (120, 60, 210),   # T2 (NEG - Pembe/Kırmızı)
+    (65, 215, 240),   # T3 (POS)
+    (125, 65, 215),   # T4 (NEG)
+    (60, 210, 235),   # T5 (POS)
+    (120, 60, 210),   # T6 (NEG)
+    (125, 65, 215),   # T7 (NEG)
+    (65, 215, 240),   # T8 (POS)
+]
+for i, col in enumerate(colors):
+    x1 = 145 + i * 82
+    cv2.rectangle(card, (x1, 145), (x1 + 54, 295), col, -1)
+
+# 4 Köşeye ArUco İşaretçileri (ID: 0, 1, 2, 3)
+aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+markers = {0: (2, 2), 1: (768, 2), 2: (768, 308), 3: (2, 308)}
+for mid, (mx, my) in markers.items():
+    m_img = cv2.cvtColor(cv2.aruco.generateImageMarker(aruco_dict, mid, 50), cv2.COLOR_GRAY2BGR)
+    card[my:my+50, mx:mx+50] = m_img
+
+# Kartı masa arka planının ortasına yerleştir (hatta hafif döndürerek perspektifi test et)
+bg[120:480, 140:960] = card
+M = cv2.getRotationMatrix2D((550, 300), 8, 0.9)  # 8 derece eğik ve %90 uzaklaştırılmış çekim
+tilted_photo = cv2.warpAffine(bg, M, (1100, 600), borderValue=(85, 90, 95))
+
+cv2.imwrite("aruco_test_photo.jpg", tilted_photo)
+print("aruco_test_photo.jpg oluşturuldu!")

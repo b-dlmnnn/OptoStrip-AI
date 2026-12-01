@@ -4,6 +4,3 @@ numpy
 pandas
 plotly
 Pillow
-git+https://github.com
-numba
-colour-science
